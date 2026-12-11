@@ -164,6 +164,7 @@ def verify_decrypt(nspx, vmsg = None):
         correct = False
         bad_dec = False
         cert_message = ''
+        ticket_failure_reasons = set()
         
         if file in valid_files:
             if file.endswith('cnmt.nca'):
@@ -248,7 +249,7 @@ def verify_decrypt(nspx, vmsg = None):
                                 check_tik = 'nca'
                                 break
                             if f.header.getRightsId() == tik_data.rightsId:
-                                check_tik = VerifyTools.verify_key(temp_hfs, f._path, tik_file)
+                                check_tik = VerifyTools.verify_key(temp_hfs, f._path, tik_file, ticket_failure_reasons)
                                 if check_tik == True:
                                     break
                         if f._path.endswith('.ncz'):
@@ -333,7 +334,8 @@ def verify_decrypt(nspx, vmsg = None):
                     print(tvmsg)
                     vmsg.append(tvmsg)
             elif file.endswith('.tik'):
-                tvmsg = f'> {file}\t\t -> is INCORRECT <<<-'
+                reason = VerifyTools.SPARSE_NOT_SUPPORTED if VerifyTools.SPARSE_NOT_SUPPORTED in ticket_failure_reasons else 'is INCORRECT'
+                tvmsg = f'> {file}\t\t -> {reason} <<<-'
                 print(tvmsg)
                 vmsg.append(tvmsg)
         if cert_message:

@@ -26,6 +26,8 @@ RSA_PUBLIC_EXPONENT = 0x10001
 FS_HEADER_LENGTH = 0x200
 UNCOMPRESSABLE_HEADER_SIZE = 0x4000
 
+SPARSE_NOT_SUPPORTED = 'Sparse Not Supported'
+
 def get_sparse_info(section_header):
     # Get SparseInfo starts at 0x148 in the NCA filesystem header
     
@@ -171,7 +173,7 @@ def verify_ncz(self, target):
             else:
                 return 'ncz'
 
-def verify_key(self, nca, ticket):
+def verify_key(self, nca, ticket, failure_reasons=None):
     for file in self:
         if type(file) == Nca.Nca and file._path == nca:
             crypto1 = file.header.getCryptoType()
@@ -248,6 +250,11 @@ def verify_key(self, nca, ticket):
                             details = (f'{nca}: section offset={fs.f.offset:#x}, size={section_size}, '
                                        f'level offset={levelOffset:#x}, size={levelSize}, '
                                        f'read offset={pfs0Offset:#x}, NCA size={f.size}, {get_sparse_info(sectionHeaderBlock)}')
+                            if len(sectionHeaderBlock) >= 0x172 and unpack_from('<H', sectionHeaderBlock, 0x170)[0]:
+                                if failure_reasons is not None:
+                                    failure_reasons.add(SPARSE_NOT_SUPPORTED)
+                                print(f'[IVFC] {SPARSE_NOT_SUPPORTED} ({details})')
+                                return False
                             
                             if not levelSize:
                                 print(f'[IVFC] Zero Level Size in Section Header ({details})')
