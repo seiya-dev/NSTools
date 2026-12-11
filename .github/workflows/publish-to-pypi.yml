@@ -71,7 +71,7 @@ jobs:
         name: python-package-distributions
         path: build/dist/
     - name: Sign the dists with Sigstore
-      uses: sigstore/gh-action-sigstore-python@v3.0.1
+      uses: sigstore/gh-action-sigstore-python@v3.5.0
       with:
         inputs: >-
           ./build/dist/*.tar.gz
