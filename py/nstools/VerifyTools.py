@@ -1,5 +1,6 @@
 from binascii import hexlify as hx, unhexlify as uhx
 from hashlib import sha256, sha1
+from struct import unpack_from
 
 from Crypto.Hash import SHA256
 from Crypto.Cipher import AES
@@ -24,6 +25,19 @@ from .NcaKeys import getNcaModulusKey
 RSA_PUBLIC_EXPONENT = 0x10001
 FS_HEADER_LENGTH = 0x200
 UNCOMPRESSABLE_HEADER_SIZE = 0x4000
+
+def get_sparse_info(section_header):
+    # Get SparseInfo starts at 0x148 in the NCA filesystem header
+    
+    if len(section_header) < 0x172:
+        return 'SparseInfo=unknown (short FS header)'
+    
+    table_offset, table_size, physical_offset, generation = unpack_from('<qq16xqH', section_header, 0x148)
+    
+    present = 'yes' if generation else 'no'
+    
+    return (f'SparseInfo={present} (generation={generation:#x}, physical offset={physical_offset:#x}, '
+            f'table offset={table_offset:#x}, table size={table_size:#x})')
 
 def readInt64(f, byteorder='little', signed = False):
     return int.from_bytes(f.read(8), byteorder=byteorder, signed=signed)
@@ -233,7 +247,7 @@ def verify_key(self, nca, ticket):
                             section_size = fs.f.size
                             details = (f'{nca}: section offset={fs.f.offset:#x}, size={section_size}, '
                                        f'level offset={levelOffset:#x}, size={levelSize}, '
-                                       f'read offset={pfs0Offset:#x}, NCA size={f.size}')
+                                       f'read offset={pfs0Offset:#x}, NCA size={f.size}, {get_sparse_info(sectionHeaderBlock)}')
                             
                             if not levelSize:
                                 print(f'[IVFC] Zero Level Size in Section Header ({details})')
