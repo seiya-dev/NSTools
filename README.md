@@ -11,5 +11,5 @@ https://pypi.org/project/nstools/
 
 nsz required:
 ```
-pip install git+https://github.com/nicoboss/nsz.git@master
+pip install nsz
 ```

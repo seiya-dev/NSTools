@@ -190,9 +190,10 @@ def verify_key(self, nca, ticket):
                         pfs0 = fs
                         
                         sectionHeaderBlock = fs.buffer
-                        f.seek(fs.f.offset)
                         
-                        pfs0Offset = fs.f.offset
+                        pfs0Offset = fs.f.offset + fs.sectionStart
+                        f.seek(pfs0Offset)
+                        
                         pfs0Header = f.read(0x10)
                         
                         if sectionHeaderBlock[8:12] == b'IVFC':
@@ -205,11 +206,12 @@ def verify_key(self, nca, ticket):
                         else:
                             mem = File.MemoryFile(pfs0Header, Type.Crypto.CTR, titleKeyDec, pfs0.cryptoCounter, offset = pfs0Offset)
                             data = mem.read()
-                            magic = mem.read()[0:4]
+                            magic = data[:4]
                             if magic != b'PFS0':
                                 pass
                             else:
                                 return True
+                    
                     if fs.fsType == Type.Fs.ROMFS and fs.cryptoType == Type.Crypto.CTR:
                         f.seek(0)
                         
@@ -224,24 +226,47 @@ def verify_key(self, nca, ticket):
                         levelSize = int.from_bytes(sectionHeaderBlock[0x20:0x28], byteorder = 'little', signed = False)
                         
                         pfs0Offset = fs.f.offset + levelOffset
+                        
+                        is_ivfc = sectionHeaderBlock[8:12] == b'IVFC'
+                        
+                        if is_ivfc:
+                            section_size = fs.f.size
+                            details = (f'{nca}: section offset={fs.f.offset:#x}, size={section_size}, '
+                                       f'level offset={levelOffset:#x}, size={levelSize}, '
+                                       f'read offset={pfs0Offset:#x}, NCA size={f.size}')
+                            
+                            if not levelSize:
+                                print(f'[IVFC] Zero Level Size in Section Header ({details})')
+                                return False
+                            if levelOffset + levelSize > section_size or pfs0Offset + levelSize > f.size:
+                                print(f'[IVFC] Level exceeds section or NCA bounds ({details})')
+                                return False
+                        
                         f.seek(pfs0Offset)
                         pfs0Header = f.read(levelSize)
                         
-                        if sectionHeaderBlock[8:12] == b'IVFC':
+                        if is_ivfc:
+                            if len(pfs0Header) != levelSize:
+                                print(f'[IVFC] Short Read: Got {len(pfs0Header)} bytes ({details})')
+                                return False
+                            
                             mem = File.MemoryFile(pfs0Header, Type.Crypto.CTR, titleKeyDec, pfs0.cryptoCounter, offset = pfs0Offset)
                             data = mem.read()
+                            
                             if hx(sectionHeaderBlock[0xc8:0xc8+0x20]).decode('utf-8') == str(sha256(data).hexdigest()):
                                 return True
                             else:
                                 return False
+                        
                         else:
                             mem = File.MemoryFile(pfs0Header, Type.Crypto.CTR, titleKeyDec, pfs0.cryptoCounter, offset = pfs0Offset)
                             data = mem.read()
-                            magic = mem.read()[0:4]
+                            magic = data[:4]
                             if magic != b'PFS0':
                                 return False
                             else:
                                 return True
+                    
                     if fs.fsType == Type.Fs.ROMFS and fs.cryptoType == Type.Crypto.BKTR and f.header.contentType == Type.Content.PROGRAM:
                         f.seek(0)
                         
@@ -303,13 +328,13 @@ def pr_noenc_check_dlc(self):
             ncaHeader = Nca.NcaHeader()
             self.header.rewind()
             ncaHeader = self.header.read(0x400)
-
+            
             pfs0 = f
             sectionHeaderBlock = f.buffer
-    
+            
             levelOffset = int.from_bytes(sectionHeaderBlock[0x18:0x20], byteorder = 'little', signed = False)
             levelSize = int.from_bytes(sectionHeaderBlock[0x20:0x28], byteorder = 'little', signed = False)
-    
+            
             pfs0Header = pfs0.read(levelSize)
             
             if sectionHeaderBlock[8:12] == b'IVFC':
@@ -369,7 +394,7 @@ def verify_nca_sig_simple(self):
         return verify_nca_sig(self, verify_data)
     
     return verify_data
-    
+
 def verify_nca_sig(self, verify_data):
     # this is just useless additional checks, don't bother for now...
     return verify_data

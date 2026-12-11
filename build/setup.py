@@ -16,7 +16,7 @@ if readmePath.is_file():
 
 setuptools.setup(
     name = 'nstools',
-    version = '2.0.0b7',
+    version = '2.0.0b8',
     url = 'https://github.com/seiya-dev/NSTools',
     long_description = long_description,
     long_description_content_type = 'text/markdown',
@@ -34,7 +34,7 @@ setuptools.setup(
         'nstools',
     ],
     install_requires = [
-        # 'nsz @ git+https://github.com/nicoboss/nsz.git@...', # use requirements.txt
+        'nsz',
         'zstandard',
         'enlighten',
         'requests',
